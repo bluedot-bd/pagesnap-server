@@ -1,0 +1,12 @@
+# Page Snap Server — runtime data (SQLite database, uploaded files, error log).
+# Never served over HTTP (Apache / LiteSpeed). The folder above refuses data/
+# too; this file keeps the folder protected even if those rules are changed.
+# nginx setups use nginx.conf.example instead. Settings → Security check in the
+# app verifies the database and uploads are really blocked.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

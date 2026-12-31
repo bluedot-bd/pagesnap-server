@@ -1,0 +1,4 @@
+# Runtime data (SQLite database, uploaded files, logs). Never commit these.
+*
+!.gitignore
+!.htaccess

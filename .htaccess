@@ -1,0 +1,51 @@
+# Page Snap Server — Apache / LiteSpeed configuration.
+#
+# Upload the whole server_app folder into your site's document root: cPanel's
+# public_html, a (sub)domain's folder, or a sub folder such as
+# public_html/pagesnap. index.php is the only PHP entry point and assets/ is
+# the only folder served as static files, so no document-root change is needed.
+# app/, data/ and tests/ are refused here and again by the .htaccess files
+# inside them. If you get a 500 error, see "Troubleshooting" in README.md.
+#
+# nginx ignores .htaccess: use nginx.conf.example there, then open
+# Settings → Security check in the app to confirm private files are blocked.
+
+DirectoryIndex index.php
+
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+<IfModule mod_negotiation.c>
+    # WAMP and some hosts enable MultiViews, which would let /README match README.md.
+    Options -MultiViews
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Make the Authorization header (phone API bearer token) visible to PHP
+    # under CGI / FastCGI / PHP-FPM.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Private folders: code, database + uploads, tests, UI source.
+    RewriteRule ^(?:app|data|tests|frontend)(?:/|$) - [F,L]
+
+    # Dotfiles: .git, .htaccess, .env … Leave .well-known reachable so
+    # Let's Encrypt / AutoSSL certificate validation keeps working.
+    RewriteRule ^\.(?!well-known/) - [F,L]
+    RewriteRule ^\.well-known/ - [L]
+
+    # Static assets are served directly.
+    RewriteRule ^assets/ - [L]
+
+    # Everything else goes to the front controller — also requests for files
+    # that really exist here (README.md, config.php, router.php, …).
+    RewriteRule ^index\.php$ - [L]
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+# Fallback for CGI/FastCGI setups without mod_rewrite env support.
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>

@@ -1,0 +1,10 @@
+# Local configuration overrides and runtime data
+/config.php
+/data/*
+!/data/.gitignore
+!/data/.htaccess
+
+# Local AI assistant skills installed for design work (not part of the server)
+/.agents/
+/.claude/
+/skills-lock.json

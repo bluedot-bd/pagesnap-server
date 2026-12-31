@@ -1,0 +1,66 @@
+# Page Snap Server — nginx + PHP-FPM.
+#
+# nginx does NOT read .htaccess files. Without the `deny` rules below the
+# SQLite database, uploaded files, PHP sources and tests would be downloadable
+# by anyone, so start from this file instead of a plain "try_files … index.php"
+# vhost. Afterwards open Settings → Security check in the app: it asks nginx
+# for those files and tells you whether they are really blocked.
+#
+# This example serves the app at the root of its own server / (sub)domain:
+# upload the contents of server_app/ (index.php, assets/, app/, data/, …) to
+# the folder used as `root`. Adjust server_name, root, listen and fastcgi_pass.
+
+server {
+    listen 80;
+    server_name pagesnap.example.com;
+
+    root /var/www/pagesnap;
+    index index.php;
+    charset utf-8;
+
+    # Keep PHP's upload_max_filesize / post_max_size at least this large.
+    client_max_body_size 110m;
+
+    # ---- Never serve private files -------------------------------------
+    # Code, SQLite database + uploads, tests, UI source (frontend/).
+    location ^~ /app/      { deny all; }
+    location ^~ /data/     { deny all; }
+    location ^~ /tests/    { deny all; }
+    location ^~ /frontend/ { deny all; }
+
+    # Local config, docs, dev router and dotfiles (.git, .htaccess, …).
+    location = /config.php         { deny all; }
+    location = /config.example.php { deny all; }
+    location = /router.php         { deny all; }
+    location = /README.md          { deny all; }
+    location = /nginx.conf.example { deny all; }
+    location ~ /\.                 { deny all; }
+
+    # Let's Encrypt / AutoSSL certificate validation lives here; it is public.
+    location ^~ /.well-known/ {
+        try_files $uri =404;
+    }
+
+    # ---- Public static files -------------------------------------------
+    location ^~ /assets/ {
+        try_files $uri =404;
+        access_log off;
+        expires 7d;
+    }
+
+    # ---- The only PHP entry point --------------------------------------
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param HTTP_AUTHORIZATION $http_authorization;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_read_timeout 300s;
+    }
+
+    # ---- Everything else is a route handled by index.php ----------------
+    # Files in the app root (index.php, router.php, config.php, …) are never
+    # matched by try_files, so they cannot leak even if a deny rule is missed.
+    location / {
+        rewrite ^ /index.php last;
+    }
+}
